@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Test suite for Issues #5, #17, #18, #19 (release 0.2.2)
+# Test suite for Issues #5, #17, #18, #19 (release 0.3.0)
 # Run with: rake test  (or: ruby test/test_issues_5_17_18_19.rb)
 # Requires: gem install minitest rest-client
 
@@ -509,7 +509,7 @@ class TestIssue19GeminfoApiVersion < Minitest::Test
 
   # TC-19-5: VERSION attr_reader returns current gem version
   def test_19_5_version_value
-    assert_equal "0.2.2", @instance.VERSION  # release version per #18 design
+    assert_equal "0.3.0", @instance.VERSION  # release version per #18 design
   end
 
   # TC-19-6: API_VERSION constant itself is unchanged
@@ -526,23 +526,23 @@ class TestIssue18SingleSourceVersion < Minitest::Test
   LIB_DIR   = File.expand_path('../../lib', __FILE__).freeze
   RUBY_BIN  = RbConfig.ruby
 
-  # TC-18-1: only version.rb contains the literal "0.2.2" in lib/ and gemspec
+  # TC-18-1: only version.rb contains the literal "0.3.0" in lib/ and gemspec
   def test_18_1_only_version_rb_has_release_literal
     matches = []
     Dir.glob(File.join(REPO_ROOT, 'lib', '**', '*.rb')).each do |rb_file|
-      matches << rb_file if File.read(rb_file).include?('0.2.2')
+      matches << rb_file if File.read(rb_file).include?('0.3.0')
     end
     gemspec_path = File.join(REPO_ROOT, 'cryptomnio.gemspec')
-    matches << gemspec_path if File.read(gemspec_path).include?('0.2.2')
+    matches << gemspec_path if File.read(gemspec_path).include?('0.3.0')
 
     assert_equal 1, matches.length,
-      "Expected exactly one file in lib/ + gemspec to contain '0.2.2', got: #{matches.inspect}"
+      "Expected exactly one file in lib/ + gemspec to contain '0.3.0', got: #{matches.inspect}"
     assert_equal File.join(REPO_ROOT, 'lib', 'cryptomnio', 'version.rb'), matches.first
   end
 
-  # TC-18-2: Cryptomnio::VERSION == "0.2.2"
+  # TC-18-2: Cryptomnio::VERSION == "0.3.0"
   def test_18_2_version_constant
-    assert_equal "0.2.2", Cryptomnio::VERSION
+    assert_equal "0.3.0", Cryptomnio::VERSION
   end
 
   # TC-18-3: Cryptomnio::DATE is a valid ISO date and not stale
@@ -552,10 +552,10 @@ class TestIssue18SingleSourceVersion < Minitest::Test
     refute_equal "2024-11-22", Cryptomnio::DATE
   end
 
-  # TC-18-4: gemspec version == "0.2.2"
+  # TC-18-4: gemspec version == "0.3.0"
   def test_18_4_gemspec_version
     spec = Gem::Specification.load(File.join(REPO_ROOT, 'cryptomnio.gemspec'))
-    assert_equal "0.2.2", spec.version.to_s
+    assert_equal "0.3.0", spec.version.to_s
   end
 
   # TC-18-4b: gemspec homepage points to GitHub
@@ -564,15 +564,15 @@ class TestIssue18SingleSourceVersion < Minitest::Test
     assert_equal "https://github.com/dtrammell/ruby-cryptomnio", spec.homepage
   end
 
-  # TC-18-5: instance VERSION attr_reader == "0.2.2"
+  # TC-18-5: instance VERSION attr_reader == "0.3.0"
   def test_18_5_instance_version
-    assert_equal "0.2.2", Cryptomnio.new.VERSION
+    assert_equal "0.3.0", Cryptomnio.new.VERSION
   end
 
   # TC-18-6: geminfo first line contains VERSION
   def test_18_6_geminfo_version_line
     first_line = Cryptomnio.new.geminfo.lines[0]
-    assert_includes first_line, "0.2.2"
+    assert_includes first_line, "0.3.0"
   end
 
   # TC-18-7: all four version sources agree
@@ -581,10 +581,10 @@ class TestIssue18SingleSourceVersion < Minitest::Test
     instance = Cryptomnio.new
     geminfo_version_line = instance.geminfo.lines[0]
 
-    assert_equal "0.2.2", Cryptomnio::VERSION
-    assert_equal "0.2.2", spec.version.to_s
-    assert_equal "0.2.2", instance.VERSION
-    assert_includes geminfo_version_line, "0.2.2"
+    assert_equal "0.3.0", Cryptomnio::VERSION
+    assert_equal "0.3.0", spec.version.to_s
+    assert_equal "0.3.0", instance.VERSION
+    assert_includes geminfo_version_line, "0.3.0"
   end
 
   # TC-18-8: loading gemspec does not pull in rest-client
@@ -655,7 +655,7 @@ class TestIssue18SingleSourceVersion < Minitest::Test
   def build_gem_in_scratch
     scratch = Dir.mktmpdir('cryptomnio_build')
     FileUtils.cp_r(File.join(REPO_ROOT, '.'), scratch)
-    gem_path = File.join(scratch, 'cryptomnio-0.2.2.gem')
+    gem_path = File.join(scratch, 'cryptomnio-0.3.0.gem')
 
     Dir.chdir(scratch) do
       output = `gem build cryptomnio.gemspec 2>&1`
@@ -701,7 +701,7 @@ class TestIssue18SingleSourceVersion < Minitest::Test
   end
 
   # TC-18-15: install built gem to tmp gem home and verify load succeeds
-  # TC-18-16: installed gem subprocess reports VERSION "0.2.2"
+  # TC-18-16: installed gem subprocess reports VERSION "0.3.0"
   def test_18_15_16_install_and_load_built_gem
     scratch, gem_path = build_gem_in_scratch
     gem_home = Dir.mktmpdir('cryptomnio_gem_home')
@@ -711,7 +711,7 @@ class TestIssue18SingleSourceVersion < Minitest::Test
 
     script = <<~'RUBY'
       gem_home = ARGV[0]
-      gem_lib = File.join(gem_home, 'gems', 'cryptomnio-0.2.2', 'lib')
+      gem_lib = File.join(gem_home, 'gems', 'cryptomnio-0.3.0', 'lib')
       $LOAD_PATH.unshift(gem_lib)
       ENV['GEM_HOME'] = gem_home
       ENV['GEM_PATH'] = gem_home
@@ -727,7 +727,7 @@ class TestIssue18SingleSourceVersion < Minitest::Test
       output = `#{RUBY_BIN.shellescape} #{tf.path.shellescape} #{gem_home.shellescape} 2>&1`
       assert $?.success?, "subprocess failed. Output: #{output}"
       assert_match(/PASS/, output, "require 'cryptomnio' failed in installed gem. Output: #{output}")
-      assert_match(/VERSION=0\.2\.2/, output, "Installed gem version mismatch. Output: #{output}")
+      assert_match(/VERSION=0\.3\.0/, output, "Installed gem version mismatch. Output: #{output}")
     ensure
       tf.close
       tf.unlink
@@ -754,10 +754,10 @@ class TestIssue18SingleSourceVersion < Minitest::Test
     end
   end
 
-  # TC-18-17: CHANGELOG contains 0.2.2 heading
-  def test_18_17_changelog_has_0_2_2
+  # TC-18-17: CHANGELOG contains 0.3.0 heading
+  def test_18_17_changelog_has_0_3_0
     content = File.read(File.join(REPO_ROOT, 'CHANGELOG.md'))
-    assert_match(/##\s+0\.2\.2/, content)
+    assert_match(/##\s+0\.3\.0/, content)
   end
 
   # TC-18-18: CHANGELOG does not contain 0.2.1 heading

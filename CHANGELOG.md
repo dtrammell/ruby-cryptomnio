@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 - 2026-12-01
+
+### Added
+
+*   Optional per-instance TLS client-certificate (mTLS) authentication via
+    `:ssl_client_cert`, `:ssl_client_key`, `:ssl_client_key_passphrase`, and
+    `:ssl_ca_file` configuration keys (Issue #27).
+
+### Fixed
+
+*   Corrected the 502 retry counter operator-precedence bug that caused every
+    502 response to raise `TypeError` instead of being retried, and hardened
+    the retry logging block so connection-level errors with no HTTP response
+    object are not masked by `NoMethodError` (Issue #21).
+
 ## 0.2.2 - 2026-10-02
 
 ### Fixed
