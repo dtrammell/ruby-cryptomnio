@@ -150,8 +150,9 @@ class Cryptomnio::REST::Client < Cryptomnio::REST
 		puts "Testing Cryptomnio Key Authentication" if $VERBOSE
 		if $DEBUG
 			puts "	Requesting: %s %s%s" % [ method, @config[:apiurl], uripath ]
-			puts "	Access-Key: %s"      % @config[:access_key]
-			puts "	Signature:  %s"      % signature
+			# The replayable Access-Key/Signature pair must not be logged.
+			puts "	Access-Key: [REDACTED]"
+			puts "	Signature:  [REDACTED]"
 		end
 
 		# Test Authentication Call
@@ -214,7 +215,14 @@ class Cryptomnio::REST::Client < Cryptomnio::REST
 				# Debug output
 				if $DEBUG
 					puts "Request:      %s: %s" % [ request.method.upcase, request.uri ]
-					puts "Headers:      %s"     % [ request.headers ]
+					# The headers hash carries the replayable Access-Key/Sign pair.
+					# Keep every other header visible for debugging and redact only
+					# the authentication values.
+					safe_headers = request.headers.dup
+					["Access-Key", "Sign", :"Access-Key", :"Sign"].each do |key|
+						safe_headers[key] = "[REDACTED]" if safe_headers.key?(key)
+					end
+					puts "Headers:      %s"     % [ safe_headers ]
 					puts "POST payload: %s"     % [ body ] if body
 					puts "Timestamp:    %s"     % [ Time.now.strftime('%Y-%m-%d %H:%M:%S %z') ]
 					puts "Response:     %d: %s" % [ response.code, response ]

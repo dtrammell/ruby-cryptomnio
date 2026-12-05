@@ -18,8 +18,9 @@
     Ruby 3.4+, where `base64` is a bundled gem (Issue #30).
 *   Redact `:secret_key`, `:password`, `:access_key` and
     `:ssl_client_key_passphrase` in the `$DEBUG` startup configuration dump,
-    and redact per-request `Access-Key`/`Signature` under `$DEBUG && $VERBOSE`
-    because the signature is replayable (Issue #32).
+    redact per-request `Access-Key`/`Signature` under `$DEBUG && $VERBOSE`,
+    redact `Access-Key`/`Signature` in `auth_cryptomnio_test`, and redact only
+    the auth header values in `_rest_call`'s `$DEBUG` headers dump (Issue #32).
 
 ## 0.2.2 - 2026-10-02
 

@@ -1114,6 +1114,117 @@ module Issue27
         $VERBOSE = old_verbose
       end
     end
+
+    # Issue #32 fix loop 4: auth_cryptomnio_test prints Access-Key/Signature
+    # under plain $DEBUG and must redact them.
+    def test_issue_32_auth_cryptomnio_test_redacts_credentials
+      old_debug   = $DEBUG
+      old_verbose = $VERBOSE
+      old_stdout  = $stdout
+      old_stderr  = $stderr
+      $DEBUG      = true
+      $VERBOSE    = true
+
+      begin
+        access_key = "AUTH_TEST_ACCESS_SENTINEL_11111"
+        secret_key = "AUTH_TEST_SECRET_SENTINEL_22222"
+        config = STUB_CONFIG.merge(
+          access_key: access_key,
+          secret_key: secret_key
+        )
+        config[:contexts] = { test: STUB_CONFIG[:contexts][:test].dup }
+
+        client = Cryptomnio::REST::Client.new { |c| c.config = config }
+
+        # Independent HMAC derivation so we do not rely on the implementation
+        # to obtain the expected signature.
+        expected_signature = Base64.encode64(
+          OpenSSL::HMAC.digest('sha512', secret_key, "GET/venues")
+        ).split.join
+
+        out_io = StringIO.new
+        err_io = StringIO.new
+        $stdout = out_io
+        $stderr = err_io
+
+        with_execute_stub([FakeResponse.new(200, '{"body":{}}')]) do
+          client.auth_cryptomnio_test
+        end
+
+        output = out_io.string + err_io.string
+
+        refute_includes output, access_key,
+          "Access-Key leaked in auth_cryptomnio_test $DEBUG output"
+        refute_includes output, expected_signature,
+          "Signature leaked in auth_cryptomnio_test $DEBUG output"
+        assert_includes output, "\tAccess-Key: [REDACTED]",
+          "Expected redacted Access-Key placeholder in auth_cryptomnio_test"
+        assert_includes output, "\tSignature:  [REDACTED]",
+          "Expected redacted Signature placeholder in auth_cryptomnio_test"
+      ensure
+        $DEBUG    = old_debug
+        $VERBOSE  = old_verbose
+        $stdout   = old_stdout
+        $stderr   = old_stderr
+      end
+    end
+
+    # Issue #32 fix loop 4: _rest_call's $DEBUG headers dump must redact the
+    # auth header values while keeping non-auth headers visible.
+    def test_issue_32_rest_call_headers_redact_auth_values
+      old_debug   = $DEBUG
+      old_stdout  = $stdout
+      old_stderr  = $stderr
+      $DEBUG      = true
+
+      begin
+        access_key = "REST_ACCESS_SENTINEL_33333"
+        secret_key = "REST_SECRET_SENTINEL_44444"
+        config = STUB_CONFIG.merge(
+          access_key: access_key,
+          secret_key: secret_key
+        )
+        config[:contexts] = { test: STUB_CONFIG[:contexts][:test].dup }
+
+        client = Cryptomnio::REST::Client.new { |c| c.config = config }
+
+        out_io = StringIO.new
+        err_io = StringIO.new
+        $stdout = out_io
+        $stderr = err_io
+
+        actual_sign = nil
+        with_execute_stub([FakeResponse.new(200, '{"body":{}}')]) do |spy|
+          # Use a POST endpoint so Content-type is present and can be checked
+          # for visibility.
+          client.put_account_order_market(
+            market:   "BTC-USD",
+            side:     "buy",
+            quantity: 1,
+            amount:   nil
+          )
+          actual_sign = spy.calls.first[:headers]["Sign"]
+        end
+
+        output = out_io.string + err_io.string
+
+        refute_nil actual_sign, "Spy did not capture Sign header"
+        refute_includes output, access_key,
+          "Access-Key value leaked in _rest_call headers dump"
+        refute_includes output, actual_sign,
+          "Signature value leaked in _rest_call headers dump"
+        assert_includes output, '"Access-Key" => "[REDACTED]"',
+          "Expected redacted Access-Key in headers dump"
+        assert_includes output, '"Sign" => "[REDACTED]"',
+          "Expected redacted Sign in headers dump"
+        assert_includes output, '"Content-type" => "application/json"',
+          "Expected non-auth Content-type header to remain visible"
+      ensure
+        $DEBUG    = old_debug
+        $stdout   = old_stdout
+        $stderr   = old_stderr
+      end
+    end
   end
 
   # ----------------------------------------------------------------------------
