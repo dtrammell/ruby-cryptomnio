@@ -754,6 +754,46 @@ class TestIssue18SingleSourceVersion < Minitest::Test
     end
   end
 
+  # Issue #30: Bundler-isolated load of the installed gem succeeds on Ruby
+  # 3.4+, where base64 is a bundled gem and must be declared in the gemspec.
+  # This test builds the gem, installs it to a throwaway GEM_HOME, then loads
+  # it through a temporary Gemfile + `bundle exec` with --local only.
+  def test_30_bundler_isolated_load_includes_base64
+    scratch, gem_path = build_gem_in_scratch
+    install_home = Dir.mktmpdir('cryptomnio_gem_home_30')
+    bundle_work  = Dir.mktmpdir('cryptomnio_bundle_30')
+
+    begin
+      install_output = `gem install --install-dir #{install_home.shellescape} --no-document #{gem_path.shellescape} 2>&1`
+      assert $?.success?, "gem install failed. Output: #{install_output}"
+
+      # Use the scratch copy (which has the gemspec) as the path source for
+      # Bundler.  The install step above already verified that the built .gem
+      # installs cleanly; the Bundler load then proves that the gemspec lists
+      # every runtime dependency (including base64) needed on Ruby 3.4+.
+      gemfile = File.join(bundle_work, 'Gemfile')
+      File.write(gemfile, <<~GEMFILE)
+        source "https://rubygems.org"
+        gem "cryptomnio", path: #{scratch.inspect}
+      GEMFILE
+
+      # --local keeps this test offline; it can only resolve dependencies that
+      # are already installed on the host.  On Ruby 3.4+ this will fail unless
+      # the gemspec declares base64, because Bundler won't expose the bundled
+      # base64 gem to the isolated load.
+      bundle_install = `cd #{bundle_work.shellescape} && bundle install --local 2>&1`
+      assert $?.success?, "bundle install --local failed. Output: #{bundle_install}"
+
+      load_output = `cd #{bundle_work.shellescape} && bundle exec ruby -e "require 'cryptomnio'; puts 'VERSION=' + Cryptomnio::VERSION" 2>&1`
+      assert $?.success?, "bundle exec load failed. Output: #{load_output}"
+      assert_match(/VERSION=0\.3\.0/, load_output)
+    ensure
+      FileUtils.rm_rf(scratch)       if scratch
+      FileUtils.rm_rf(install_home)  if install_home
+      FileUtils.rm_rf(bundle_work)   if bundle_work
+    end
+  end
+
   # TC-18-17: CHANGELOG contains 0.3.0 heading
   def test_18_17_changelog_has_0_3_0
     content = File.read(File.join(REPO_ROOT, 'CHANGELOG.md'))
