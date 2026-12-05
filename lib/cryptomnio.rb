@@ -126,8 +126,11 @@ class Cryptomnio::REST::Client < Cryptomnio::REST
 
 		# Output
 		if $DEBUG && $VERBOSE
-			puts "	Access-Key: %s" % @config[:access_key]
-			puts "	Signature:  %s" % @config[:auth_string]
+			# The server-side scheme signs only METHOD+path, with no timestamp or
+			# nonce, so any captured Signature can be replayed.  Treat Access-Key
+			# and Signature as working credentials and never print them.
+			puts "	Access-Key: [REDACTED]"
+			puts "	Signature:  [REDACTED]"
 			puts
 		end
 

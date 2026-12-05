@@ -157,6 +157,10 @@ module Issue27
   # It is taken from the middle of the PEM body so it is not a header line.
   KEY_NEEDLE = GEB.key_object.to_pem.lines[3].strip[0, 40]
 
+  # Fixture HMAC secret used by STUB_CONFIG.  Changing it here requires
+  # updating STUB_CONFIG[:secret_key] to match.
+  HMAC_SECRET = "test_secret_key"
+
   # Stub config for construction-time tests; matches the shape used by the
   # existing test suite but keeps credentials deterministic.
   STUB_CONFIG = {
@@ -1011,6 +1015,103 @@ module Issue27
         $DEBUG   = old_debug
         $stdout = old_stdout
         $stderr = old_stderr
+      end
+    end
+
+    # Issue #32 continuation: auth_cryptomnio must also redact Access-Key and
+    # Signature because the server scheme signs only METHOD+path and the
+    # resulting signature is replayable.
+    def test_issue_32_auth_redacts_access_key_and_signature
+      old_debug   = $DEBUG
+      old_verbose = $VERBOSE
+      old_stdout  = $stdout
+      old_stderr  = $stderr
+      $DEBUG      = true
+      $VERBOSE    = true
+
+      begin
+        access_key = "AUTH_ACCESS_SENTINEL_zyxwv"
+        secret_key = "AUTH_SECRET_SENTINEL_abcde"
+        config = {
+          api_host_core: "nonexistent.cryptomnio.test",
+          api_host_cma:  "nonexistent.cryptomnio.test",
+          authtype:      "Cryptomnio",
+          access_key:    access_key,
+          secret_key:    secret_key,
+          contexts: {
+            test: {
+              venue:      "test_venue",
+              accountid:  "test_account",
+              venuekeyid: "test_venuekeyid"
+            }
+          }
+        }
+
+        client = Cryptomnio::REST::Client.new { |c| c.config = config }
+
+        out_io = StringIO.new
+        err_io = StringIO.new
+        $stdout = out_io
+        $stderr = err_io
+
+        # Independent derivation of the expected signature so the test proves
+        # signing correctness without borrowing from the implementation.
+        expected_signature = Base64.encode64(
+          OpenSSL::HMAC.digest('sha512', secret_key, "GET/venues")
+        ).split.join
+
+        actual_signature = client.auth_cryptomnio(:get, "/venues")
+
+        output = out_io.string + err_io.string
+
+        assert_equal expected_signature, actual_signature,
+          "auth_cryptomnio signature did not match the independently derived HMAC"
+        refute_includes output, access_key,
+          "Access-Key leaked in auth_cryptomnio $DEBUG+$VERBOSE output"
+        refute_includes output, actual_signature,
+          "Signature leaked in auth_cryptomnio $DEBUG+$VERBOSE output"
+        assert_includes output, "Access-Key: [REDACTED]",
+          "Expected redacted Access-Key placeholder"
+        assert_includes output, "Signature:  [REDACTED]",
+          "Expected redacted Signature placeholder"
+      ensure
+        $DEBUG    = old_debug
+        $VERBOSE  = old_verbose
+        $stdout   = old_stdout
+        $stderr   = old_stderr
+      end
+    end
+
+    # Issue #32 QA gap: @config must not be mutated by debug redaction.
+    def test_issue_32_config_untouched_by_debug_redaction
+      old_debug   = $DEBUG
+      old_verbose = $VERBOSE
+      $DEBUG      = true
+      $VERBOSE    = true
+
+      begin
+        client = build_client
+        real_secret = client.instance_variable_get(:@config)[:secret_key]
+        real_access = client.instance_variable_get(:@config)[:access_key]
+
+        # Even with $DEBUG+$VERBOSE, auth_cryptomnio must return the real
+        # signature computed from the real secret.
+        sig_debug = client.auth_cryptomnio(:get, "/venues")
+
+        $DEBUG   = false
+        $VERBOSE = false
+
+        sig_quiet = client.auth_cryptomnio(:get, "/venues")
+
+        assert_equal real_secret, client.instance_variable_get(:@config)[:secret_key],
+          "@config[:secret_key] was mutated"
+        assert_equal real_access, client.instance_variable_get(:@config)[:access_key],
+          "@config[:access_key] was mutated"
+        assert_equal sig_debug, sig_quiet,
+          "Signature changed depending on $DEBUG/$VERBOSE state"
+      ensure
+        $DEBUG   = old_debug
+        $VERBOSE = old_verbose
       end
     end
   end
