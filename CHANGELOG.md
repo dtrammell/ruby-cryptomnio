@@ -16,6 +16,9 @@
     object are not masked by `NoMethodError` (Issue #21).
 *   Declared `base64` as a runtime dependency so the gem loads under Bundler on
     Ruby 3.4+, where `base64` is a bundled gem (Issue #30).
+*   Redact `:secret_key`, `:password`, `:access_key` and
+    `:ssl_client_key_passphrase` in the `$DEBUG` startup configuration dump
+    (Issue #32).
 
 ## 0.2.2 - 2026-10-02
 

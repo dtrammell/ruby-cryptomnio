@@ -810,11 +810,13 @@ class Cryptomnio::REST::Client < Cryptomnio::REST
 		# Output
 		if $DEBUG
 			puts "Cryptomnio Startup Configuration:"
-			# Redact the optional key passphrase before printing; the private key
-			# object itself is never stored in @config, only its path.
+			# Never dump reusable credentials or signing secrets to debug output.
+			# Work on a shallow copy so @config remains unchanged (the real values
+			# are needed for HMAC signing and Basic auth).  Only redact keys that
+			# are actually present so the printed config keeps the same shape.
 			safe_config = @config.dup
-			if safe_config.key?(:ssl_client_key_passphrase)
-				safe_config[:ssl_client_key_passphrase] = "[REDACTED]"
+			[:secret_key, :password, :access_key, :ssl_client_key_passphrase].each do |key|
+				safe_config[key] = "[REDACTED]" if safe_config.key?(key)
 			end
 			p safe_config
 		end

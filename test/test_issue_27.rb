@@ -947,6 +947,75 @@ module Issue27
   end
 
   # ----------------------------------------------------------------------------
+  # Issue #32 — $DEBUG startup config dump must redact credentials
+  # ----------------------------------------------------------------------------
+  class TestIssue32DebugRedaction < Minitest::Test
+    include Helpers
+
+    # Issue #32: the $DEBUG "Cryptomnio Startup Configuration" dump must not
+    # print reusable secrets.  Set a unique sentinel for each of the four
+    # redacted keys, construct under $DEBUG, and verify none leak while
+    # [REDACTED] appears for each present key.
+    def test_issue_32_startup_dump_redacts_credentials
+      old_debug = $DEBUG
+      old_stdout = $stdout
+      old_stderr = $stderr
+      $DEBUG = true
+
+      begin
+        config = {
+          api_host_core: "nonexistent.cryptomnio.test",
+          api_host_cma:  "nonexistent.cryptomnio.test",
+          authtype:      "Cryptomnio",
+          access_key:    "ACCESS_KEY_SENTINEL_12345",
+          secret_key:    "SECRET_KEY_SENTINEL_67890",
+          password:      "PASSWORD_SENTINEL_abcde",
+          contexts: {
+            test: {
+              venue:      "test_venue",
+              accountid:  "test_account",
+              venuekeyid: "test_venuekeyid"
+            }
+          },
+          ssl_client_cert:          GEB.cert_path,
+          ssl_client_key:           GEB.key_path,
+          ssl_client_key_passphrase: "PASSPHRASE_SENTINEL_fghij"
+        }
+
+        out_io = StringIO.new
+        err_io = StringIO.new
+        $stdout = out_io
+        $stderr = err_io
+
+        Cryptomnio::REST::Client.new { |c| c.config = config }
+
+        output = out_io.string + err_io.string
+
+        sentinels = [
+          "ACCESS_KEY_SENTINEL_12345",
+          "SECRET_KEY_SENTINEL_67890",
+          "PASSWORD_SENTINEL_abcde",
+          "PASSPHRASE_SENTINEL_fghij"
+        ]
+        sentinels.each do |sentinel|
+          refute_includes output, sentinel,
+            "Credential sentinel leaked in $DEBUG output: #{sentinel}"
+        end
+
+        # Exactly four redaction placeholders because all four credential keys
+        # were present in the config.
+        redacted_count = output.scan(/\[REDACTED\]/).length
+        assert_equal 4, redacted_count,
+          "Expected 4 [REDACTED] placeholders, got #{redacted_count}"
+      ensure
+        $DEBUG   = old_debug
+        $stdout = old_stdout
+        $stderr = old_stderr
+      end
+    end
+  end
+
+  # ----------------------------------------------------------------------------
   # Section 7 — HMAC headers unchanged alongside cert
   # ----------------------------------------------------------------------------
   class TestIssue27HmacUnchanged < Minitest::Test
