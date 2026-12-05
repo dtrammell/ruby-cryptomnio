@@ -15,6 +15,10 @@ Gem::Specification.new do |s|
 	s.license     = "MIT"
 	s.required_ruby_version = ">= 3.3"
 	s.add_runtime_dependency "rest-client", "~> 2.1"
+	# base64 is a default gem on Ruby <= 3.3 and a bundled gem on Ruby 3.4+.
+	# Declaring it here makes `require 'cryptomnio'` work under Bundler on all
+	# supported Ruby versions (Issue #30).
+	s.add_runtime_dependency "base64", "~> 0"
 #	s.add_runtime_dependency "daemons",
 #		[">= 0.0.1"]
 #	s.add_development_dependency "bourne",
